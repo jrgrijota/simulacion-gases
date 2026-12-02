@@ -176,6 +176,16 @@ window.I18N_EU = {
   "El volumen solo cambia si mueves el émbolo.": "Bolumena enboloa mugitzen baduzu bakarrik aldatzen da.",
   "¿Qué pasa con la presión si lo empujas?": "Zer gertatzen zaio presioari bultzatzen baduzu?",
   "Simulación de la presión de un gas: el recipiente con su manómetro, el modelo de moléculas y la gráfica. Los mensajes de la simulación se leen en voz alta.": "Gas baten presioaren simulazioa: ontzia bere manometroarekin, molekula-eredua eta grafikoa. Simulazioaren mezuak ozen irakurtzen dira.",
+  // Gráfica ampliable (⤢) y lectura de valores
+  "Presión y volumen (T fija)": "Presioa eta bolumena (T finkoa)",
+  "Volumen y temperatura (P fija)": "Bolumena eta tenperatura (P finkoa)",
+  "Presión y temperatura (V fijo)": "Presioa eta tenperatura (V finkoa)",
+  "{g}, ampliada. Esc para volver.": "{g}, handituta. Esc itzultzeko.",
+  "Gráfica de nuevo en su sitio.": "Grafikoa berriz bere tokian.",
+  "Ampliar la gráfica": "Handitu grafikoa",
+  "Ampliar": "Handitu",
+  "Volver a la escena": "Itzuli eszenara",
+  "Volver a la escena (Esc)": "Itzuli eszenara (Esc)",
   // Sello de la zona de simulación (js/sello.js)
   "Más simulaciones en simulaciencia.es": "Simulazio gehiago simulaciencia.es webgunean"
 };

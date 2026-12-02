@@ -176,6 +176,16 @@ window.I18N_EN = {
   "El volumen solo cambia si mueves el émbolo.": "The volume only changes if you move the piston.",
   "¿Qué pasa con la presión si lo empujas?": "What happens to the pressure if you push it?",
   "Simulación de la presión de un gas: el recipiente con su manómetro, el modelo de moléculas y la gráfica. Los mensajes de la simulación se leen en voz alta.": "Simulation of gas pressure: the container with its pressure gauge, the molecule model and the graph. The simulation’s messages are read aloud.",
+  // Gráfica ampliable (⤢) y lectura de valores
+  "Presión y volumen (T fija)": "Pressure and volume (fixed T)",
+  "Volumen y temperatura (P fija)": "Volume and temperature (fixed P)",
+  "Presión y temperatura (V fijo)": "Pressure and temperature (fixed V)",
+  "{g}, ampliada. Esc para volver.": "{g}, enlarged. Press Esc to go back.",
+  "Gráfica de nuevo en su sitio.": "Graph back in its place.",
+  "Ampliar la gráfica": "Enlarge the graph",
+  "Ampliar": "Enlarge",
+  "Volver a la escena": "Back to the scene",
+  "Volver a la escena (Esc)": "Back to the scene (Esc)",
   // Sello de la zona de simulación (js/sello.js)
   "Más simulaciones en simulaciencia.es": "More simulations at simulaciencia.es"
 };

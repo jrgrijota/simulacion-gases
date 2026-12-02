@@ -1080,7 +1080,7 @@ function ampliar(si) {
     if (si === zoomGrafica) return;
     zoomGrafica = si;
     if (ESC_MOVIL) rehacerComposicion(); else colocarZoom();   // en el móvil la gráfica gana alto
-    const tit = TIT_EJES[ejes];
+    const tit = i18n.t(TIT_EJES[ejes]);
     anunciar({ tag: 'zoom-' + si + '-' + Date.now(), txt: si ? i18n.t('{g}, ampliada. Esc para volver.', { g: tit }) : i18n.t('Gráfica de nuevo en su sitio.') });
 }
 
