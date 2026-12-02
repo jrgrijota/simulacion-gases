@@ -891,11 +891,11 @@ function drawPanelEstado(m) {
     const clave = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
     if (clave !== mensajeCache.clave) {
         let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
-        if (lineas.length > 4) { fs = fsMsg - 2; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
+        while (lineas.length > 4 && fs > fsMsg - 4) { fs -= 1; textSize(fs, 'fija'); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
         mensajeCache = { clave, lineas, fs };
     }
     const lineas = mensajeCache.lineas;
-    fsUsado = mensajeCache.fs; textSize(fsUsado);
+    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');   // 17–19: ya legible
     noStroke(); fill(THEME.text);
     const yMsg = y + 20 + th + 16;
     textoRico(lineas.slice(0, 5), x + pad, yMsg, fsUsado + 7);
