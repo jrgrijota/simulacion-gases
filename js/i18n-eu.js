@@ -187,5 +187,11 @@ window.I18N_EU = {
   "Volver a la escena": "Itzuli eszenara",
   "Volver a la escena (Esc)": "Itzuli eszenara (Esc)",
   // Sello de la zona de simulación (js/sello.js)
-  "Más simulaciones en simulaciencia.es": "Simulazio gehiago simulaciencia.es webgunean"
+  "Más simulaciones en simulaciencia.es": "Simulazio gehiago simulaciencia.es webgunean",
+  // Enlace para clase (v1.3)
+  "Enlace para clase": "Klaserako esteka",
+  "Copia un enlace que abre la simulación tal como está ahora": "Simulazioa orain dagoen bezala irekitzen duen esteka kopiatzen du",
+  "el globo": "puxika",
+  "el recipiente rígido": "ontzi zurruna",
+  "con {n} moléculas a {t}": "{n} molekularekin, {t}-tan",
 };
