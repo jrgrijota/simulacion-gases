@@ -16,6 +16,9 @@
 let CV_W = 1330, CV_H = 680;
 let ESC_MOVIL = null;
 let OBJ, MANDOS, MODELO, PANEL, GRAPH, TARJETAS, CARRIL_G;
+let zoomGrafica = false;        // la gráfica está ampliada
+const ZOOM_ESC = { x: 420, y: 18, w: 892, h: 504 };   // escritorio: sobre el modelo y el panel (los mandos quedan a la vista)
+const ZOOM_ALTO_MOVIL = 190;    // móvil: lo que gana la gráfica en alto al ampliarla
 
 // Colores propios (objetos reales: fijos; lo de alrededor sigue al tema)
 const COL = {
@@ -39,6 +42,7 @@ const ESCALA_MODELO = 0.62;
 function calcularEscena() {
     const movil = esMovil();
     const cambia = movil !== ESC_MOVIL;
+    if (cambia) zoomGrafica = false;
     ESC_MOVIL = movil;
     const rig = G.modo === 'rigido';
     if (!movil) {
@@ -59,7 +63,7 @@ function calcularEscena() {
         PANEL = { x: 0, y: hA + 16, w: 370, h: 414, compacto: true };
         const r = 165;
         MODELO = { cx: 185, cy: PANEL.y + PANEL.h + 16 + r, r };
-        GRAPH = { x: 0, y: MODELO.cy + r + 110, w: 370, h: 224 };
+        GRAPH = { x: 0, y: MODELO.cy + r + 110, w: 370, h: 224 + (zoomGrafica ? ZOOM_ALTO_MOVIL : 0) };
         CARRIL_G = { x: 12, y: GRAPH.y + 12, w: 346 };
         CV_H = GRAPH.y + GRAPH.h + 6;
     }
@@ -69,6 +73,7 @@ function calcularEscena() {
 function colocarMandos() {
     colocarSobreLienzo(document.querySelector('.mandos-gas'), MANDOS, CV_W, CV_H);
     colocarSobreLienzo(document.querySelector('.mandos-grafica'), CARRIL_G, CV_W, CV_H);
+    colocarZoom();
     colocarSobreLienzo($('btn-globo-nuevo'), { x: MODELO.cx - 110, y: MODELO.cy - 24, w: 220 }, CV_W, CV_H);
 }
 function ajustarEscena(cv) { encajarEscena(cv, CV_W, CV_H, ESC_MOVIL); }
@@ -133,6 +138,10 @@ const tempTxt = (T) => unidadC ? `${T - 273} °C` : `${T} K`;
 //  · Boyle: rígido, misma temperatura y moléculas; el volumen se duplica o se
 //    reduce a la mitad y la presión hace lo contrario.
 let tCambio = -1e9, CELEB = null, tCero = null;
+// El reto «0 K» solo cuenta si quien usa la simulación lleva la temperatura a 0 con su mando;
+// un ?temperatura=0 en la dirección (ficha) no lo da por conseguido al abrir.
+let ceroPorUsuario = false, arrancando = true;
+function temperaturaPuestaPorUsuario() { if (!arrancando) ceroPorUsuario = G.T === 0; }
 let fotos = [];                 // estados estables del recipiente actual
 let celebradoEn = null;         // mandos con los que ya se celebró (no repetir)
 const ESPERA = 3500;            // ms sin tocar nada para dar el gas por estable
@@ -168,7 +177,7 @@ function comprobarLeyes() {
     foto.n++; foto.P += (G.presion - foto.P) / foto.n; foto.V += (volLey - foto.V) / foto.n;
 
     // Cero absoluto
-    if (G.T === 0) {
+    if (G.T === 0 && ceroPorUsuario) {
         if (tCero == null) tCero = ahora;
         if (ahora - tCero > 1500 && !(CELEB && CELEB.ley === 'cero')) celebrar('cero', 1, null);
     } else tCero = null;
@@ -672,9 +681,10 @@ function drawCilindro() {
     lectura(288, 104, 112, fmt(lecturas().P, 2), 'atm', 26);
     textoSis(i18n.t('cilindro de vidrio · émbolo sujeto'), 0, 22, 13, THEME.rotuloObj);
     stroke(tinta()); strokeWeight(1); fill(255, 255, 255, 153); rect(40, 178, 10, 10, 2);
-    textoSis(i18n.t('gas: en'), 55, 187, 11.5, THEME.rotuloObj);
-    textoSis(i18n.t('realidad es'), 40, 202, 11.5, THEME.rotuloObj);
-    textoSis(i18n.t('invisible'), 40, 217, 11.5, THEME.rotuloObj);
+    // anchoMax: en otros idiomas el texto es más largo y no debe pisar el cilindro (x = 120)
+    textoSis(i18n.t('gas: en'), 55, 187, 11.5, THEME.rotuloObj, LEFT, NORMAL, 58);
+    textoSis(i18n.t('realidad es'), 40, 202, 11.5, THEME.rotuloObj, LEFT, NORMAL, 73);
+    textoSis(i18n.t('invisible'), 40, 217, 11.5, THEME.rotuloObj, LEFT, NORMAL, 73);
     const pc = pastillaCambio();
     if (pc && (CELEB.ley === 'boyle' || CELEB.ley === 'gayLussac')) pastilla(288, 72, 112, pc);
 }
@@ -785,17 +795,44 @@ function paletaRapidez() {
 }
 const tonoDe = (v) => Math.round(constrain(v / 6, 0, 1) * TONOS);
 
-// Las moléculas se dibujan por tandas del mismo color con el contexto del
-// lienzo directamente: un trazo por tanda en vez de uno por molécula.
+// Las moléculas se dibujan con sprites: cada tono de rapidez es una imagen
+// pequeña ya pintada (relleno, contorno y brillo) y cada molécula es un
+// drawImage. Es mucho más barato que trazar cientos de círculos con borde en
+// cada fotograma. La clave cambia con el tamaño, la densidad, el tema y los colores.
+let spritesClave = '', sprites = [], spritesLado = 0;
+function prepararSprites(rD) {
+    const dens = pixelDensity(), conBrillo = rD >= 3.5;
+    const clave = [rD.toFixed(2), dens, paletaClave, tinta()].join('|');
+    if (clave === spritesClave) return;
+    spritesClave = clave; sprites = [];
+    const lw = rD > 4 ? 1.6 : 1.2, lado = Math.ceil(2 * (rD + lw) + 2), px = Math.ceil(lado * dens);
+    spritesLado = px / dens;
+    const c0 = spritesLado / 2;
+    for (let i = 0; i <= TONOS; i++) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = px;
+        const c = cv.getContext('2d');
+        c.scale(dens, dens);
+        c.beginPath(); c.arc(c0, c0, rD, 0, Math.PI * 2);
+        c.fillStyle = paletaRelleno[i]; c.fill();
+        c.strokeStyle = tinta(); c.lineWidth = lw; c.stroke();
+        if (conBrillo) {
+            const rb = rD * 0.32, d = rD * 0.33;
+            c.beginPath(); c.arc(c0 - d, c0 - d, rb, 0, Math.PI * 2);
+            c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+        }
+        sprites.push(cv);
+    }
+}
+// Las moléculas del gas con sus estelas (un solo trazo por tono)
 function dibujarMoleculas(X, Y, rD, k) {
-    paletaRapidez();
+    paletaRapidez(); prepararSprites(rD);
     const ctx = drawingContext, ps = G.particulas;
     ctx.save();
-    const tandas = Array.from({ length: TONOS + 1 }, () => []);
-    for (const p of ps) tandas[tonoDe(Math.hypot(p.vx, p.vy))].push(p);
     if (opciones.estelas) {
+        const trazos = Array.from({ length: TONOS + 1 }, () => []);
+        for (const p of ps) trazos[tonoDe(Math.hypot(p.vx, p.vy))].push(p);
         ctx.lineCap = 'round'; ctx.lineWidth = 3;
-        tandas.forEach((t, i) => {
+        trazos.forEach((t, i) => {
             if (!t.length) return;
             ctx.beginPath();
             for (const p of t) {
@@ -805,19 +842,9 @@ function dibujarMoleculas(X, Y, rD, k) {
             ctx.strokeStyle = paletaEstela[i]; ctx.stroke();
         });
     }
-    ctx.strokeStyle = tinta(); ctx.lineWidth = rD > 4 ? 1.6 : 1.2;
-    tandas.forEach((t, i) => {
-        if (!t.length) return;
-        ctx.beginPath();
-        for (const p of t) { const x = X(p.x), y = Y(p.y); ctx.moveTo(x + rD, y); ctx.arc(x, y, rD, 0, Math.PI * 2); }
-        ctx.fillStyle = paletaRelleno[i]; ctx.fill(); ctx.stroke();
-    });
-    if (rD >= 3.5) {
-        const rb = rD * 0.32, d = rD * 0.33;
-        ctx.beginPath();
-        for (const p of ps) { const x = X(p.x) - d, y = Y(p.y) - d; ctx.moveTo(x + rb, y); ctx.arc(x, y, rb, 0, Math.PI * 2); }
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
-    }
+    // Posiciones redondeadas al píxel del lienzo: así drawImage copia sin remuestrear
+    const h = spritesLado / 2, dens = pixelDensity(), L = spritesLado;
+    for (const p of ps) ctx.drawImage(sprites[tonoDe(Math.hypot(p.vx, p.vy))], Math.round((X(p.x) - h) * dens) / dens, Math.round((Y(p.y) - h) * dens) / dens, L, L);
     ctx.restore();
 }
 let xFinColor = 0;
@@ -886,11 +913,11 @@ function drawPanelEstado(m) {
     const clave = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
     if (clave !== mensajeCache.clave) {
         let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
-        if (lineas.length > 4) { fs = fsMsg - 2; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
+        while (lineas.length > 4 && fs > fsMsg - 4) { fs -= 1; textSize(fs, 'fija'); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
         mensajeCache = { clave, lineas, fs };
     }
     const lineas = mensajeCache.lineas;
-    fsUsado = mensajeCache.fs; textSize(fsUsado);
+    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');   // 17–19: ya legible
     noStroke(); fill(THEME.text);
     const yMsg = y + 20 + th + 16;
     textoRico(lineas.slice(0, 5), x + pad, yMsg, fsUsado + 7);
@@ -951,13 +978,30 @@ function registrarGrafica() {
 function borrarGrafica() { historial = []; acumulado = { p: 0, v: 0, n: 0 }; tGrafica = millis(); tCambioGrafica = null; }
 
 function drawGrafica() {
-    const g = GRAPH, mv = ESC_MOVIL;
+    dibujarGrafica(GRAPH, zoomGrafica && ESC_MOVIL);
+    if (zoomGrafica && !ESC_MOVIL) {   // escritorio: la ampliada tapa el modelo y el panel; los mandos siguen a mano
+        const Z = ZOOM_ESC;
+        noStroke(); fill(THEME.cardBg || THEME.panelBg); rect(Z.x - 12, 6, 1330 - Z.x + 6, 528, 20);
+        dibujarGrafica(Z, true);
+    }
+}
+function dibujarGrafica(g, grande) {
+    const mv = ESC_MOVIL;
+    const gg = grande, fsE = gg ? 14 : 12.5, fsL = gg ? 15 : 13.5;
     if (THEME.fun) { noStroke(); fill(tinta()); rect(g.x + 4, g.y + 5, g.w - 4, g.h - 5, 16); }
     stroke(THEME.fun ? tinta() : THEME.border); strokeWeight(THEME.fun ? 3 : 1.5); fill(THEME.paper);
     rect(g.x + 1, g.y + 1, g.w - 5, g.h - 7, 16);
     const ink = THEME.paperInk, dim = THEME.fun ? '#3d5568' : THEME.paperInk;
-    if (!mv) { textoSis(i18n.t('Un punto cuando el gas'), g.x + 16, g.y + 72, 12.5, dim, LEFT, NORMAL, 236); textoSis(i18n.t('se estabiliza (media de 3 s)'), g.x + 16, g.y + 90, 12.5, dim, LEFT, NORMAL, 236); }
-    const x0 = mv ? g.x + 48 : g.x + 272, x1 = g.x + g.w - (mv ? 18 : 80), y0 = mv ? g.y + 74 : g.y + 16, y1 = g.y + g.h - (mv ? 36 : 30);
+    if (!mv && !gg) { textoSis(i18n.t('Un punto cuando el gas'), g.x + 16, g.y + 72, 12.5, dim, LEFT, NORMAL, 236); textoSis(i18n.t('se estabiliza (media de 3 s)'), g.x + 16, g.y + 90, 12.5, dim, LEFT, NORMAL, 236); }
+    const x0 = mv ? g.x + (gg ? 54 : 48) : gg ? g.x + 70 : g.x + 272, x1 = g.x + g.w - (mv ? 18 : gg ? 90 : 80), y0 = mv ? g.y + 74 : gg ? g.y + 64 : g.y + 16, y1 = g.y + g.h - (mv ? 36 : gg ? 44 : 30);
+    if (gg && !mv) textoSis(i18n.t(TIT_EJES[ejes]), g.x + 22, g.y + 34, 18, ink, LEFT, BOLD, g.w - 120);
+    if (gg) {   // cuadrícula fina, a medio paso
+        stroke(THEME.paperGrid); strokeWeight(1);
+        const c = drawingContext; c.save(); c.globalAlpha = 0.55;
+        for (let i = 0; i < 10; i++) { const xx = x0 + (x1 - x0) * (i + 0.5) / 10; line(xx, y0, xx, y1); }
+        for (let j = 0; j < 4; j++) { const yy = y0 + (y1 - y0) * (j + 0.5) / 4; line(x0, yy, x1, yy); }
+        c.restore();
+    }
     stroke(THEME.paperGrid); strokeWeight(1);
     for (let i = 0; i <= 10; i++) { const xx = x0 + (x1 - x0) * i / 10; line(xx, y0, xx, y1); }
     for (let j = 0; j <= 4; j++) { const yy = y0 + (y1 - y0) * j / 4; line(x0, yy, x1, yy); }
@@ -972,13 +1016,13 @@ function drawGrafica() {
         pt: { fx: (h) => h.T, fy: (h) => h.p, xM: 500, yM: pMax, xL: 'T (K)', yL: 'P (atm)' },
     }[ejes];
     const X = (v) => x0 + (x1 - x0) * constrain(v / E.xM, 0, 1.02), Y = (v) => y1 - (y1 - y0) * constrain(v / E.yM, 0, 1.05);
-    textFont(FUENTE_TEXTO); textSize(12.5); noStroke(); fill(ink);
+    textFont(FUENTE_TEXTO); textSize(fsE); noStroke(); fill(ink);
     textAlign(RIGHT, CENTER); text(i18n.num(E.yM), x0 - 8, y0); text('0', x0 - 8, y1);
     textAlign(CENTER, TOP);
     const pasos = mv ? 5 : 10;
-    for (let i = 1; i <= pasos; i++) { const v = E.xM * i / pasos; if (mv && i === pasos) continue; text(i18n.num(Math.round(v * 10) / 10), x0 + (x1 - x0) * i / pasos, y1 + 4); }
-    text('0', x0, y1 + 4);
-    textStyle(BOLD); textSize(13.5);
+    for (let i = 1; i <= pasos; i++) { const v = E.xM * i / pasos; if (mv && i === pasos) continue; text(i18n.num(Math.round(v * 10) / 10), x0 + (x1 - x0) * i / pasos, y1 + (gg ? 6 : 4)); }
+    text('0', x0, y1 + (gg ? 6 : 4));
+    textStyle(BOLD); textSize(fsL + (gg ? 1 : 0));
     textAlign(LEFT, TOP); text(E.yL, x0 + 8, y0 + 2);
     textAlign(mv ? RIGHT : LEFT, mv ? BOTTOM : CENTER); text(E.xL, mv ? x1 : x1 + 14, mv ? y1 - 4 : y1);
     textStyle(NORMAL);
@@ -993,10 +1037,10 @@ function drawGrafica() {
         const c = color(THEME.change); c.setAlpha(140); stroke(c); strokeWeight(16);
         beginShape(); for (const h of cel) vertex(X(E.fx(h)), Y(E.fy(h))); endShape();
     }
-    stroke(THEME.fun ? THEME.gas : THEME.paperGas); strokeWeight(3);
+    stroke(THEME.fun ? THEME.gas : THEME.paperGas); strokeWeight(gg ? 4.5 : 3);
     beginShape(); for (const h of historial) vertex(X(E.fx(h)), Y(E.fy(h))); endShape();
     stroke(THEME.paperLine || ink); strokeWeight(2); fill(THEME.fun ? THEME.gas : THEME.paperGas);
-    for (const h of historial) circle(X(E.fx(h)), Y(E.fy(h)), 10);
+    for (const h of historial) circle(X(E.fx(h)), Y(E.fy(h)), gg ? 14 : 10);
     const u = sinPuntos ? { p: G.presion, v: volSuave, T: G.T } : historial[historial.length - 1], px = X(E.fx(u)), py = Y(E.fy(u));
     stroke(THEME.paperLine || ink); strokeWeight(1.5); drawingContext.setLineDash([4, 4]);
     line(px, py, x0, py); line(px, py, px, y1); drawingContext.setLineDash([]);
@@ -1004,8 +1048,62 @@ function drawGrafica() {
     // Plumilla
     stroke(THEME.paperLine || ink); strokeWeight(2); fill(THEME.pen || '#c0392b');
     push(); translate(px, py); rotate(radians(28)); triangle(0, 0, -6, -30, 6, -30); pop();
-    if (historial.length < 3 && !mv) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 380), y1 - 12, 13.5, dim);
+    if (gg) lecturaPlumilla(E, u, px, py, x0, x1, y0, y1);
+    if (historial.length < 3 && !mv && !gg) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 380), y1 - 12, 13.5, dim, LEFT, NORMAL, 370);
     fuenteJuego();
+}
+
+const TIT_EJES = { pv: 'Presión y volumen (T fija)', vt: 'Volumen y temperatura (P fija)', pt: 'Presión y temperatura (V fijo)' };
+// Ampliada: el valor exacto del punto donde está la plumilla (último punto) sobre cada eje
+function lecturaPlumilla(E, u, px, py, x0, x1, y0, y1) {
+    const col = THEME.fun ? THEME.gas : THEME.paperGas, fs = 14;
+    const val = (ejeTxt, v) => {
+        const sy = ejeTxt.split(' ')[0], ud = ejeTxt.match(/\((.+)\)/)[1];
+        return sy + ' = ' + (ud === 'K' ? fmt(Math.round(v), 0) : fmt(v, 2)) + ' ' + ud;
+    };
+    const tx = val(E.xL, E.fx(u)), ty = val(E.yL, E.fy(u));
+    const wx = anchoT14(tx) , wy = anchoT14(ty), h = fs + 10;
+    // píldora del eje Y: pegada al eje, a la altura de la plumilla (si choca con la plumilla, debajo)
+    let cy = Math.max(y0 + h, Math.min(y1 - h, py)), cxy = x0 + 10 + wy / 2;
+    if (cxy + wy / 2 > px - 16 && Math.abs(cy - py) < h) cy = py + h + 12 <= y1 - 4 ? py + h + 12 : py - h - 18;
+    // píldora del eje X: pegada al eje, bajo la plumilla (si choca, a la derecha de ella)
+    let cx = Math.max(x0 + wx / 2 + 4, Math.min(x1 + 20 - wx / 2, px)), cyx = y1 - h / 2 - 6;
+    const choca = (a, b, wa, wb, ya, yb) => Math.abs(a - b) < (wa + wb) / 2 + 6 && Math.abs(ya - yb) < h + 4;
+    if (Math.abs(cyx - py) < h + 8) cx = Math.min(x1 + 20 - wx / 2, px + 18 + wx / 2);
+    if (choca(cxy, cx, wy, wx, cy, cyx)) cy = Math.max(y0 + h, cyx - h - 10);
+    pildora(cxy, cy, ty, col, fs);
+    pildora(cx, cyx, tx, col, fs);
+}
+function anchoT14(t) { textFont(FUENTE_TEXTO); textSize(14); textStyle(BOLD); const w = textWidth(t) + 18; textStyle(NORMAL); fuenteJuego(); return w; }
+function pildora(x, y, txt, col, fs) {
+    const w = anchoT14(txt), h = fs + 10;
+    stroke(col); strokeWeight(2); fill(THEME.paper); rect(x - w / 2, y - h / 2, w, h, h / 2);
+    textoSis(txt, x, y + fs * 0.36, fs, col, CENTER, BOLD);
+}
+
+// ── Gráfica ampliable (⤢ / ✕ / Esc) ─────────────────────────────
+function colocarZoom() {
+    const g = GRAPH, mv = ESC_MOVIL;
+    if (mv == null || !g) return;
+    const b = $('zoom-g1'); if (!b) return;
+    colocarSobreLienzo(b, mv ? { x: g.x + g.w - 42, y: g.y + 46, w: 28 } : { x: g.x + g.w - 44, y: g.y + 12, w: 28 }, CV_W, CV_H);
+    b.setAttribute('aria-pressed', String(zoomGrafica));
+    b.textContent = zoomGrafica && mv ? '✕' : '⤢';
+    b.setAttribute('aria-label', i18n.t(zoomGrafica && mv ? 'Volver a la escena' : 'Ampliar la gráfica'));
+    b.setAttribute('title', i18n.t(zoomGrafica && mv ? 'Volver a la escena (Esc)' : 'Ampliar'));
+    const c = $('zoom-cerrar');
+    if (c) {
+        colocarSobreLienzo(c, { x: ZOOM_ESC.x + ZOOM_ESC.w - 40, y: ZOOM_ESC.y + 8, w: 32 }, CV_W, CV_H);
+        c.hidden = mv || !zoomGrafica;
+    }
+    const n = $('btn-globo-nuevo'); if (n) n.style.visibility = zoomGrafica && !mv ? 'hidden' : '';
+}
+function ampliar(si) {
+    if (si === zoomGrafica) return;
+    zoomGrafica = si;
+    if (ESC_MOVIL) rehacerComposicion(); else colocarZoom();   // en el móvil la gráfica gana alto
+    const tit = i18n.t(TIT_EJES[ejes]);
+    anunciar({ tag: 'zoom-' + si + '-' + Date.now(), txt: si ? i18n.t('{g}, ampliada. Esc para volver.', { g: tit }) : i18n.t('Gráfica de nuevo en su sitio.') });
 }
 
 // ═════════════════════ MANDOS Y ARRANQUE ══════════════════════════
@@ -1041,6 +1139,7 @@ function elegirEjes(e, porDocente) {
 function elegirModo(m) {
     if (ESTALLIDO) reiniciar(G.T > 0 ? G.T : 273);
     if (m !== G.modo) {
+        zoomGrafica = false;
         cambiarModo(m);
         borrarGrafica(); olvidarFotos(); CELEB = null; tCambio = relojSim(); tMando = -1e9; tendencia = []; embolo = null; volSuave = volLey = G.area * LITROS_POR_PX2;
     }
@@ -1057,6 +1156,8 @@ function reiniciar(T = 273) {
     reiniciarFisica(T, 50);
     volSuave = volLey = G.area * LITROS_POR_PX2; embolo = null;
     borrarGrafica(); olvidarFotos(); CELEB = null; tCambio = relojSim(); tMando = -1e9; tendencia = [];
+    ceroPorUsuario = false; tCero = null;
+    tendMostrada = { clave: null, v: 0, t: -1e9, mando: -1e9, cambio: 0, quieto: false };   // el reloj de la simulación vuelve a 0
     if (G.pausa) alternarPausa();
     mostrarValores();
 }
@@ -1071,7 +1172,7 @@ function leerNumero(txt) { return parseFloat(String(txt).replace(',', '.').repla
 
 function setupControles() {
     const sT = $('sl-temp'), sN = $('sl-mol'), sV = $('sl-vol');
-    sT.addEventListener('input', () => { fijarTemperatura(+sT.value); notificarCambio(); mostrarValores(); });
+    sT.addEventListener('input', () => { fijarTemperatura(+sT.value); temperaturaPuestaPorUsuario(); notificarCambio(); mostrarValores(); });
     sN.addEventListener('input', () => { fijarMoleculas(+sN.value); notificarCambio(); mostrarValores(); });
     sV.addEventListener('input', () => { fijarVolumenRigido(+sV.value / 100); notificarCambio(); mostrarValores(); });
     const numero = (id, aplicar) => {
@@ -1080,13 +1181,16 @@ function setupControles() {
         el.addEventListener('change', hecho);
         el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { hecho(); el.blur(); } });
     };
-    numero('num-temp', (v) => { fijarTemperatura(unidadC ? v + 273 : v); notificarCambio(); });
+    numero('num-temp', (v) => { fijarTemperatura(unidadC ? v + 273 : v); temperaturaPuestaPorUsuario(); notificarCambio(); });
     numero('num-mol', (v) => { fijarMoleculas(v); notificarCambio(); });
     numero('num-vol', (v) => { fijarVolumenRigido(v); notificarCambio(); });
     document.querySelectorAll('[data-unidad]').forEach(b => b.addEventListener('click', () => { unidadC = b.dataset.unidad === 'C'; mostrarValores(); }));
     document.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => elegirModo(b.dataset.modo)));
     document.querySelectorAll('[data-ejes]').forEach(b => b.addEventListener('click', () => elegirEjes(b.dataset.ejes, true)));
     $('btn-pausa').addEventListener('click', alternarPausa);
+    $('zoom-g1').addEventListener('click', () => ampliar(!zoomGrafica));
+    $('zoom-cerrar').addEventListener('click', () => ampliar(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && zoomGrafica && !document.querySelector('.panel-flotante:not([hidden]), .panel-retos:not([hidden]), .album-modal:not([hidden])')) ampliar(false); });
     $('btn-reiniciar').addEventListener('click', () => reiniciar());
     $('btn-globo-nuevo').addEventListener('click', globoNuevo);
     // Ajustes de vista (⚙)
@@ -1125,6 +1229,8 @@ function setupControles() {
         if (e.key === ' ') { e.preventDefault(); alternarPausa(); }
         else if (e.key === 'r' || e.key === 'R') reiniciar();
     });
+    // Pestaña oculta: sin dibujar ni calcular nada (al volver sigue donde estaba)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) noLoop(); else loop(); });
     iniciarPopover('btn-ayuda', 'panel-ayuda');
     window.addEventListener('load', fitCanvas);
     if (document.fonts) document.fonts.ready.then(fitCanvas);
@@ -1161,6 +1267,7 @@ function setup() {
         grafica:     (v) => { const e = ['1', 'si', 'sí', 'true'].includes(v) ? 'pv' : v; if (['pv', 'vt', 'pt'].includes(e)) elegirEjes(e, true); },
         retos:       (v) => { if (['1', 'si', 'sí', 'true'].includes(v)) abrirRetos(); },
     });
+    arrancando = false;
     tCambio = relojSim(); olvidarFotos();
     fitCanvas();
 }
