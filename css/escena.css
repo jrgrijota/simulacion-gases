@@ -84,6 +84,7 @@ body.estallado .mandos-gas { opacity: .45; pointer-events: none; }
     color: #3d5568;
 }
 .mandos-grafica .carril.ejes .carril-btn[aria-checked="true"] { color: #071a2b; }
+body.theme-light .mandos-grafica .carril.ejes .carril-btn[aria-checked="true"] { color: #ffffff; }
 body.theme-contrast .mandos-grafica .carril.ejes { background: #000; border-color: #fff; }
 body.theme-contrast .mandos-grafica .carril.ejes .carril-btn { color: #fff; }
 body.theme-contrast .mandos-grafica .carril.ejes .carril-btn[aria-checked="true"] { color: #000; }

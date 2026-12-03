@@ -837,14 +837,15 @@ function dibujarMoleculas(X, Y, rD, k) {
             ctx.beginPath();
             for (const p of t) {
                 if (Math.abs(p.vx) + Math.abs(p.vy) < 0.05) continue;
-                ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x - p.vx * 4), Y(p.y - p.vy * 4));
+                ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x - p.vx * 4), Y(p.y - p.vy * 4));   // estela (sin interpolar: es corta)
             }
             ctx.strokeStyle = paletaEstela[i]; ctx.stroke();
         });
     }
     // Posiciones redondeadas al píxel del lienzo: así drawImage copia sin remuestrear
     const h = spritesLado / 2, dens = pixelDensity(), L = spritesLado;
-    for (const p of ps) ctx.drawImage(sprites[tonoDe(Math.hypot(p.vx, p.vy))], Math.round((X(p.x) - h) * dens) / dens, Math.round((Y(p.y) - h) * dens) / dens, L, L);
+    const fr = TIEMPO.pausa ? 0 : TIEMPO.fraccion;   // a cámara lenta, entre dos pasos se dibujan donde van a estar
+    for (const p of ps) ctx.drawImage(sprites[tonoDe(Math.hypot(p.vx, p.vy))], Math.round((X(p.x + p.vx * fr) - h) * dens) / dens, Math.round((Y(p.y + p.vy * fr) - h) * dens) / dens, L, L);
     ctx.restore();
 }
 let xFinColor = 0;
@@ -1158,15 +1159,20 @@ function reiniciar(T = 273) {
     borrarGrafica(); olvidarFotos(); CELEB = null; tCambio = relojSim(); tMando = -1e9; tendencia = [];
     ceroPorUsuario = false; tCero = null;
     tendMostrada = { clave: null, v: 0, t: -1e9, mando: -1e9, cambio: 0, quieto: false };   // el reloj de la simulación vuelve a 0
-    if (G.pausa) alternarPausa();
+    if (TIEMPO.pausa) TIEMPO.ui.pausar(false);
     mostrarValores();
 }
-function alternarPausa() {
-    pausar(!G.pausa);
-    const b = $('btn-pausa');
-    b.querySelector('.btn-txt').textContent = i18n.t(G.pausa ? '▶ Reanudar' : '⏸ Pausar');
-    b.setAttribute('aria-pressed', String(G.pausa));
-    b.classList.toggle('active', G.pausa);
+// ═════════ ENLACE PARA CLASE (js/escena-comun.js, apartado 11) ═════════
+// Los mismos nombres que ya leen las fichas (ver aplicarParametrosUrl en setup).
+function parametrosClase(p) {
+    if (G.modo !== 'globo') p.set('recipiente', G.modo);
+    p.set('temperatura', String(G.T));
+    p.set('moleculas', String(G.N));
+    if (G.modo === 'rigido') p.set('volumen', String(+G.volRigido.toFixed(2)));
+    if (ejesElegidos) p.set('grafica', ejes);
+}
+function notaClase(partes) {
+    partes.push(i18n.t(G.modo === 'globo' ? 'el globo' : 'el recipiente rígido') + ' ' + i18n.t('con {n} moléculas a {t}', { n: G.N, t: tempTxt(G.T) }));
 }
 function leerNumero(txt) { return parseFloat(String(txt).replace(',', '.').replace('−', '-')); }
 
@@ -1187,7 +1193,6 @@ function setupControles() {
     document.querySelectorAll('[data-unidad]').forEach(b => b.addEventListener('click', () => { unidadC = b.dataset.unidad === 'C'; mostrarValores(); }));
     document.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => elegirModo(b.dataset.modo)));
     document.querySelectorAll('[data-ejes]').forEach(b => b.addEventListener('click', () => elegirEjes(b.dataset.ejes, true)));
-    $('btn-pausa').addEventListener('click', alternarPausa);
     $('zoom-g1').addEventListener('click', () => ampliar(!zoomGrafica));
     $('zoom-cerrar').addEventListener('click', () => ampliar(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && zoomGrafica && !document.querySelector('.panel-flotante:not([hidden]), .panel-retos:not([hidden]), .album-modal:not([hidden])')) ampliar(false); });
@@ -1222,13 +1227,16 @@ function setupControles() {
             sig.focus(); sig.click();
         });
     });
-    // Atajos: barra espaciadora (pausa) y R (reiniciar). No actúan con el foco en un control.
+    // Pausa, paso a paso y cámara lenta (barra espaciadora, «.»): js/escena-comun.js
+    iniciarTransporte({ hueco: '#transporte', calentar: 360 });   // con ?pausa=1, 6 s para que el globo se asiente
+    // Atajo R (reiniciar). No actúa con el foco en un campo de texto.
     document.addEventListener('keydown', (e) => {
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.target.closest('button, input, select, textarea, summary, a')) return;
-        if (e.key === ' ') { e.preventDefault(); alternarPausa(); }
-        else if (e.key === 'r' || e.key === 'R') reiniciar();
+        if (e.ctrlKey || e.metaKey || e.altKey || focoEscribe(e)) return;
+        if (e.key === 'r' || e.key === 'R') reiniciar();
     });
+    // Enlace para clase: los mismos parámetros que leen las fichas
+    iniciarEnlaceClase({ ruta: 'gases', parametros: parametrosClase, nota: notaClase });
+    ayudaTeclado();
     // Pestaña oculta: sin dibujar ni calcular nada (al volver sigue donde estaba)
     document.addEventListener('visibilitychange', () => { if (document.hidden) noLoop(); else loop(); });
     iniciarPopover('btn-ayuda', 'panel-ayuda');
@@ -1266,6 +1274,7 @@ function setup() {
         // grafica=pv|vt|pt; grafica=1 (fichas antiguas: la única gráfica era la P–V)
         grafica:     (v) => { const e = ['1', 'si', 'sí', 'true'].includes(v) ? 'pv' : v; if (['pv', 'vt', 'pt'].includes(e)) elegirEjes(e, true); },
         retos:       (v) => { if (['1', 'si', 'sí', 'true'].includes(v)) abrirRetos(); },
+        ...TIEMPO.ui.urlParam,
     });
     arrancando = false;
     tCambio = relojSim(); olvidarFotos();
@@ -1277,18 +1286,25 @@ function draw() {
     actualizarTema(TEMA_PROPIO);
     clear();
     fuenteJuego();
-    if (ESTALLIDO) pasoEstallido(); else { pasoFisica(); vigilarRotura(); }
     if (volSuave == null) volSuave = G.volumen;
-    // Globo: media de ~1,5 s (el volumen tiembla con pocas moléculas). Émbolo: lo
-    // mueve el mando y no tiembla, así que sigue rápido.
-    if (!G.pausa) volSuave += (G.volumen - volSuave) * (G.modo === 'globo' ? 0.012 : MOV_REDUCIDO ? 1 : 0.05);
     if (volLey == null) volLey = G.volumen;
-    if (!G.pausa) volLey += (G.volumen - volLey) * (G.modo === 'globo' ? 0.006 : 1);
-    if (frameCount % 15 === 0 && !G.pausa && medidaLista()) {
-        tendencia.push({ V: volSuave, P: G.presion, t: millis() });
-        while (tendencia.length && millis() - tendencia[0].t > 2000) tendencia.shift();
+    // Pausa, paso a paso y cámara lenta (js/escena-comun.js, apartado 10): cada
+    // paso es un fotograma de la simulación; a ritmo ¼ hay un paso cada 4 fotogramas.
+    const pasos = pasosDelFotograma();
+    G.pausa = false;
+    for (let i = 0; i < pasos; i++) {
+        if (ESTALLIDO) pasoEstallido(); else { pasoFisica(); vigilarRotura(); }
+        // Globo: media de ~1,5 s (el volumen tiembla con pocas moléculas). Émbolo: lo
+        // mueve el mando y no tiembla, así que sigue rápido.
+        volSuave += (G.volumen - volSuave) * (G.modo === 'globo' ? 0.012 : MOV_REDUCIDO ? 1 : 0.05);
+        volLey += (G.volumen - volLey) * (G.modo === 'globo' ? 0.006 : 1);
+        if (G.pasos % 15 === 0 && medidaLista()) {
+            tendencia.push({ V: volSuave, P: G.presion, t: relojSim() });
+            while (tendencia.length && relojSim() - tendencia[0].t > 2000) tendencia.shift();
+        }
+        if (!ESTALLIDO) { registrarGrafica(); comprobarLeyes(); }
     }
-    if (!ESTALLIDO) { registrarGrafica(); comprobarLeyes(); }
+    G.pausa = TIEMPO.pausa;
     if (G.modo === 'rigido') yEmbolo();
     drawEscena();
 }

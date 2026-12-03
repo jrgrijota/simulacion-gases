@@ -187,5 +187,11 @@ window.I18N_GL = {
   "Volver a la escena": "Volver á escena",
   "Volver a la escena (Esc)": "Volver á escena (Esc)",
   // Sello de la zona de simulación (js/sello.js)
-  "Más simulaciones en simulaciencia.es": "Máis simulacións en simulaciencia.es"
+  "Más simulaciones en simulaciencia.es": "Máis simulacións en simulaciencia.es",
+  // Enlace para clase (v1.3)
+  "Enlace para clase": "Ligazón para a clase",
+  "Copia un enlace que abre la simulación tal como está ahora": "Copia unha ligazón que abre a simulación tal como está agora",
+  "el globo": "o globo",
+  "el recipiente rígido": "o recipiente ríxido",
+  "con {n} moléculas a {t}": "con {n} moléculas a {t}",
 };
