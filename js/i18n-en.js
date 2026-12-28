@@ -1,5 +1,9 @@
 // Translation of the interface into English (used with ?lang=en). See js/i18n.js.
 window.I18N_EN = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explanation",
+  "Qué se ve": "What you see",
   // Título y cabecera
   "Cinética de gases — Simulación interactiva": "Kinetic theory of gases — Interactive simulation",
   "Cinética de gases": "Kinetic theory of gases",

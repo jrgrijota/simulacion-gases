@@ -1,5 +1,9 @@
 // Traducció de la interfície al català (s’usa amb ?lang=ca). Vegeu js/i18n.js.
 window.I18N_CA = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explicació",
+  "Qué se ve": "Què es veu",
   // Título y cabecera
   "Cinética de gases — Simulación interactiva": "Cinètica dels gasos — Simulació interactiva",
   "Cinética de gases": "Cinètica dels gasos",

@@ -17,7 +17,16 @@ let CV_W = 1330, CV_H = 680;
 let ESC_MOVIL = null;
 let OBJ, MANDOS, MODELO, PANEL, GRAPH, TARJETAS, CARRIL_G;
 let zoomGrafica = false;        // la gráfica está ampliada
-const ZOOM_ESC = { x: 420, y: 18, w: 892, h: 504 };   // escritorio: sobre el modelo y el panel (los mandos quedan a la vista)
+const ZOOM_ESC = { x: 420, y: 18, w: 892, h: 504 };
+// Móvil girado (escena-comun v1.6): lo principal entero y grande; la explicación y la gráfica, en pestañas
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Experimento', x: 0, y: 0, w: 896, h: 540 },
+    { nombre: 'Explicación', x: 888, y: 14, w: 428, h: 512 },
+    { nombre: 'Gráfica', x: ZOOM_ESC.x - 14, y: 0, w: 1330 - ZOOM_ESC.x + 14, h: 540,
+      entrar() { if (!ESC_MOVIL) { ampliar(true); colocarSobreLienzo(document.querySelector('.mandos-grafica'), { x: ZOOM_ESC.x + ZOOM_ESC.w - 216, y: ZOOM_ESC.y + 10, w: 200 }, CV_W, CV_H); } },
+      salir() { ampliar(false); colocarMandos(); } },
+];   // escritorio: sobre el modelo y el panel (los mandos quedan a la vista)
 const ZOOM_ALTO_MOVIL = 190;    // móvil: lo que gana la gráfica en alto al ampliarla
 
 // Colores propios (objetos reales: fijos; lo de alrededor sigue al tema)
@@ -386,7 +395,8 @@ function foco(x, y, rx, ry) {
 // anchoMax: si el texto (p. ej. traducido) no cabe, se reduce la letra
 function textoSis(txt, x, y, fs, col, alin = LEFT, peso = NORMAL, anchoMax = 0) {
     textFont(FUENTE_TEXTO); textSize(fs); textStyle(peso);
-    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(fs * anchoMax / w); }
+    // Si no cabe, se encoge el tamaño ya agrandado (no se vuelve a pasar por letraLegible)
+    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(textSize() * anchoMax / w, 'fija'); }
     noStroke(); fill(col); textAlign(alin, BASELINE); text(txt, x, y);
     textStyle(NORMAL); fuenteJuego();
 }
@@ -854,12 +864,14 @@ function drawLeyenda(x, y, rD) {
     const bola = (bx, by, c) => { stroke(tinta()); strokeWeight(1.6); fill(c); circle(bx, by, 12); };
     bola(x + 8, y - 5, colorRapidez(3.6));
     textoSis(i18n.t('moléculas del gas'), x + 20, y, fs, THEME.text);
+    textFont(FUENTE_TEXTO); textSize(fs);
+    const x2 = Math.max(x + 186, x + 20 + textWidth(i18n.t('moléculas del gas')) + 16);   // tras lo que ocupa el primero
     if (G.modo === 'globo') {
-        noStroke(); fill(THEME.aire); circle(x + 186, y - 5, 11);
-        textoSis(i18n.t('aire de fuera (1 atm)'), x + 198, y, fs, THEME.text);
+        noStroke(); fill(THEME.aire); circle(x2, y - 5, 11);
+        textoSis(i18n.t('aire de fuera (1 atm)'), x2 + 12, y, fs, THEME.text);
     } else {
-        stroke(THEME.choque); strokeWeight(3.5); strokeCap(ROUND); line(x + 190, y - 12, x + 190, y + 2);
-        textoSis(i18n.t('choque con la pared'), x + 202, y, fs, THEME.text);
+        stroke(THEME.choque); strokeWeight(3.5); strokeCap(ROUND); line(x2 + 4, y - 12, x2 + 4, y + 2);
+        textoSis(i18n.t('choque con la pared'), x2 + 16, y, fs, THEME.text);
     }
     const y2 = y + 24;
     if (opciones.color) {
@@ -913,16 +925,17 @@ function drawPanelEstado(m) {
     // El reparto en líneas solo se calcula cuando cambia el mensaje (medir texto es caro)
     const clave = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
     if (clave !== mensajeCache.clave) {
+        // Se encoge pasando por letraLegible: nunca por debajo de la letra mínima
         let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
-        while (lineas.length > 4 && fs > fsMsg - 4) { fs -= 1; textSize(fs, 'fija'); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
-        mensajeCache = { clave, lineas, fs };
+        while (lineas.length > 4 && fs > 11) { fs -= 1; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
+        mensajeCache = { clave, lineas, fs: textSize() };
     }
     const lineas = mensajeCache.lineas;
-    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');   // 17–19: ya legible
+    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');
     noStroke(); fill(THEME.text);
     const yMsg = y + 20 + th + 16;
     textoRico(lineas.slice(0, 5), x + pad, yMsg, fsUsado + 7);
-    let yy = yMsg + 4 * lead + 6;
+    let yy = yMsg + Math.max(4 * lead, Math.min(5, lineas.length) * (fsUsado + 7)) + 6;
     stroke(THEME.border); strokeWeight(1.5); line(x + pad, yy, x + w - pad, yy);
     textoSis(i18n.t('Lo que miden los aparatos'), x + pad, yy + 26, 14, THEME.textDim);
     const cel = celebrando() && CELEB.ref ? CELEB.ref : null, L = lecturas();
@@ -946,13 +959,18 @@ function drawPanelEstado(m) {
     if (ESTALLIDO) return;            // sin pared no hay choques que contar
     const fsD = compacto ? 14.5 : 15.5;
     textFont(FUENTE_TEXTO); textSize(fsD); noStroke(); fill(THEME.text);
-    textoRico(partirRico(trozosRicos(i18n.t('Choques contra la pared: <strong>{c}</strong> cada segundo', { c: G.choquesSeg })), w - 2 * pad), x + pad, yy + 12, fsD + 6);
+    const leadD = textSize() + 6;   // interlineado con la letra ya agrandada
+    const lCh = partirRico(trozosRicos(i18n.t('Choques contra la pared: <strong>{c}</strong> cada segundo', { c: G.choquesSeg })), w - 2 * pad);
+    textoRico(lCh, x + pad, yy + 12, leadD);
+    yy += (lCh.length - 1) * leadD;   // si ocupa dos líneas, lo de debajo baja
     const V = volSuave, P = G.presion, T = G.T;
     const ley = G.modo === 'globo'
         ? i18n.t('V / T = <strong>{a} L/K</strong> (a 1 atm)', { a: T > 0 ? fmt(V / T, 4) : '—' })
         : i18n.t('P · V = <strong>{a} atm·L</strong> · P / T = <strong>{b}</strong>', { a: fmt(P * V, 2), b: T > 0 ? fmt(P / T, 4) : '—' });
     fill(cel && CELEB.ley === 'boyle' ? THEME.change : THEME.text);
-    textoRico(partirRico(trozosRicos(ley), w - 2 * pad), x + pad, yy + 38, fsD + 6);
+    const lLey = partirRico(trozosRicos(ley), w - 2 * pad);
+    textoRico(lLey, x + pad, yy + 12 + leadD, leadD);
+    yy += (lLey.length - 1) * leadD + leadD - 26;
     fill(THEME.textDim); textSize(compacto ? 13 : 14);
     textoRico(partirRico(trozosRicos(i18n.t('En total: {t} choques', { t: G.totalChoques.toLocaleString(i18n.lang === 'en' ? 'en' : 'es') })), w - 2 * pad), x + pad, yy + 64, 18);
     fuenteJuego();
@@ -1050,7 +1068,7 @@ function dibujarGrafica(g, grande) {
     stroke(THEME.paperLine || ink); strokeWeight(2); fill(THEME.pen || '#c0392b');
     push(); translate(px, py); rotate(radians(28)); triangle(0, 0, -6, -30, 6, -30); pop();
     if (gg) lecturaPlumilla(E, u, px, py, x0, x1, y0, y1);
-    if (historial.length < 3 && !mv && !gg) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 380), y1 - 12, 13.5, dim, LEFT, NORMAL, 370);
+    if (historial.length < 3 && !mv && !gg) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 480), y1 - 12, 13.5, dim, LEFT, NORMAL, 470);
     fuenteJuego();
 }
 

@@ -1,5 +1,9 @@
 // Interfazaren itzulpena euskarara (?lang=eu erabiltzean). Ikus js/i18n.js.
 window.I18N_EU = {
+  // Pestañas del móvil girado
+  "Experimento": "Esperimentua",
+  "Explicación": "Azalpena",
+  "Qué se ve": "Zer ikusten da",
   // Título y cabecera
   "Cinética de gases — Simulación interactiva": "Gasen zinetika — Simulazio interaktiboa",
   "Cinética de gases": "Gasen zinetika",
