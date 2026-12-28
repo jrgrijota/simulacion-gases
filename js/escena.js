@@ -916,16 +916,17 @@ function drawPanelEstado(m) {
     // El reparto en líneas solo se calcula cuando cambia el mensaje (medir texto es caro)
     const clave = m.txt + '|' + fsMsg + '|' + w + '|' + textFont();
     if (clave !== mensajeCache.clave) {
+        // Se encoge pasando por letraLegible: nunca por debajo de la letra mínima
         let lineas = partirRico(trozosRicos(m.txt), w - 2 * pad), fs = fsMsg;
-        while (lineas.length > 4 && fs > fsMsg - 4) { fs -= 1; textSize(fs, 'fija'); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
-        mensajeCache = { clave, lineas, fs };
+        while (lineas.length > 4 && fs > 11) { fs -= 1; textSize(fs); lineas = partirRico(trozosRicos(m.txt), w - 2 * pad); }
+        mensajeCache = { clave, lineas, fs: textSize() };
     }
     const lineas = mensajeCache.lineas;
-    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');   // 17–19: ya legible
+    fsUsado = mensajeCache.fs; textSize(fsUsado, 'fija');
     noStroke(); fill(THEME.text);
     const yMsg = y + 20 + th + 16;
     textoRico(lineas.slice(0, 5), x + pad, yMsg, fsUsado + 7);
-    let yy = yMsg + 4 * lead + 6;
+    let yy = yMsg + Math.max(4 * lead, Math.min(5, lineas.length) * (fsUsado + 7)) + 6;
     stroke(THEME.border); strokeWeight(1.5); line(x + pad, yy, x + w - pad, yy);
     textoSis(i18n.t('Lo que miden los aparatos'), x + pad, yy + 26, 14, THEME.textDim);
     const cel = celebrando() && CELEB.ref ? CELEB.ref : null, L = lecturas();
@@ -1058,7 +1059,7 @@ function dibujarGrafica(g, grande) {
     stroke(THEME.paperLine || ink); strokeWeight(2); fill(THEME.pen || '#c0392b');
     push(); translate(px, py); rotate(radians(28)); triangle(0, 0, -6, -30, 6, -30); pop();
     if (gg) lecturaPlumilla(E, u, px, py, x0, x1, y0, y1);
-    if (historial.length < 3 && !mv && !gg) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 380), y1 - 12, 13.5, dim, LEFT, NORMAL, 370);
+    if (historial.length < 3 && !mv && !gg) textoSis(i18n.t(G.modo === 'globo' ? 'Cambia la temperatura y mira qué dibuja la plumilla' : 'Mueve el émbolo y mira qué dibuja la plumilla'), Math.min(px + 40, x1 - 480), y1 - 12, 13.5, dim, LEFT, NORMAL, 470);
     fuenteJuego();
 }
 
