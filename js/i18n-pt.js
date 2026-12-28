@@ -1,6 +1,10 @@
 // Tradução da interface para o português do Brasil (usa-se com ?lang=pt). Veja js/i18n.js.
 // Para acrescentar textos, edite este arquivo diretamente: a chave é o texto em espanhol.
 window.I18N_PT = {
+  // Pestañas del móvil girado
+  "Experimento": "Experimento",
+  "Explicación": "Explicação",
+  "Qué se ve": "O que se vê",
   "Cinética de gases — Simulación interactiva": "Teoria cinética dos gases — Simulação interativa",
   "Cinética de gases": "Teoria cinética dos gases",
   "¿Qué es la presión de un gas?": "O que é a pressão de um gás?",

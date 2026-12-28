@@ -1,6 +1,10 @@
 // Traducció de la interfície al valencià, norma de l’AVL (s’usa amb ?lang=va). Vegeu js/i18n.js.
 // Partix del català (i18n-ca.js) adaptat al valencià; per a afegir textos, editeu este fitxer directament.
 window.I18N_VA = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explicació",
+  "Qué se ve": "Què es veu",
   "Cinética de gases — Simulación interactiva": "Cinètica dels gasos — Simulació interactiva",
   "Cinética de gases": "Cinètica dels gasos",
   "¿Qué es la presión de un gas?": "Què és la pressió d’un gas?",

@@ -1,5 +1,9 @@
 // Tradución da interface ao galego (úsase con ?lang=gl). Véxase js/i18n.js.
 window.I18N_GL = {
+  // Pestañas del móvil girado
+  "Experimento": "Experimento",
+  "Explicación": "Explicación",
+  "Qué se ve": "Que se ve",
   // Título y cabecera
   "Cinética de gases — Simulación interactiva": "Cinética dos gases — Simulación interactiva",
   "Cinética de gases": "Cinética dos gases",

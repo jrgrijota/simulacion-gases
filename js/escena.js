@@ -17,7 +17,16 @@ let CV_W = 1330, CV_H = 680;
 let ESC_MOVIL = null;
 let OBJ, MANDOS, MODELO, PANEL, GRAPH, TARJETAS, CARRIL_G;
 let zoomGrafica = false;        // la gráfica está ampliada
-const ZOOM_ESC = { x: 420, y: 18, w: 892, h: 504 };   // escritorio: sobre el modelo y el panel (los mandos quedan a la vista)
+const ZOOM_ESC = { x: 420, y: 18, w: 892, h: 504 };
+// Móvil girado (escena-comun v1.6): lo principal entero y grande; la explicación y la gráfica, en pestañas
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Experimento', x: 0, y: 0, w: 896, h: 540 },
+    { nombre: 'Explicación', x: 888, y: 14, w: 428, h: 512 },
+    { nombre: 'Gráfica', x: ZOOM_ESC.x - 14, y: 0, w: 1330 - ZOOM_ESC.x + 14, h: 540,
+      entrar() { if (!ESC_MOVIL) { ampliar(true); colocarSobreLienzo(document.querySelector('.mandos-grafica'), { x: ZOOM_ESC.x + ZOOM_ESC.w - 216, y: ZOOM_ESC.y + 10, w: 200 }, CV_W, CV_H); } },
+      salir() { ampliar(false); colocarMandos(); } },
+];   // escritorio: sobre el modelo y el panel (los mandos quedan a la vista)
 const ZOOM_ALTO_MOVIL = 190;    // móvil: lo que gana la gráfica en alto al ampliarla
 
 // Colores propios (objetos reales: fijos; lo de alrededor sigue al tema)
