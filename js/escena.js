@@ -386,7 +386,8 @@ function foco(x, y, rx, ry) {
 // anchoMax: si el texto (p. ej. traducido) no cabe, se reduce la letra
 function textoSis(txt, x, y, fs, col, alin = LEFT, peso = NORMAL, anchoMax = 0) {
     textFont(FUENTE_TEXTO); textSize(fs); textStyle(peso);
-    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(fs * anchoMax / w); }
+    // Si no cabe, se encoge el tamaño ya agrandado (no se vuelve a pasar por letraLegible)
+    if (anchoMax) { const w = textWidth(txt); if (w > anchoMax) textSize(textSize() * anchoMax / w, 'fija'); }
     noStroke(); fill(col); textAlign(alin, BASELINE); text(txt, x, y);
     textStyle(NORMAL); fuenteJuego();
 }
@@ -854,12 +855,14 @@ function drawLeyenda(x, y, rD) {
     const bola = (bx, by, c) => { stroke(tinta()); strokeWeight(1.6); fill(c); circle(bx, by, 12); };
     bola(x + 8, y - 5, colorRapidez(3.6));
     textoSis(i18n.t('moléculas del gas'), x + 20, y, fs, THEME.text);
+    textFont(FUENTE_TEXTO); textSize(fs);
+    const x2 = Math.max(x + 186, x + 20 + textWidth(i18n.t('moléculas del gas')) + 16);   // tras lo que ocupa el primero
     if (G.modo === 'globo') {
-        noStroke(); fill(THEME.aire); circle(x + 186, y - 5, 11);
-        textoSis(i18n.t('aire de fuera (1 atm)'), x + 198, y, fs, THEME.text);
+        noStroke(); fill(THEME.aire); circle(x2, y - 5, 11);
+        textoSis(i18n.t('aire de fuera (1 atm)'), x2 + 12, y, fs, THEME.text);
     } else {
-        stroke(THEME.choque); strokeWeight(3.5); strokeCap(ROUND); line(x + 190, y - 12, x + 190, y + 2);
-        textoSis(i18n.t('choque con la pared'), x + 202, y, fs, THEME.text);
+        stroke(THEME.choque); strokeWeight(3.5); strokeCap(ROUND); line(x2 + 4, y - 12, x2 + 4, y + 2);
+        textoSis(i18n.t('choque con la pared'), x2 + 16, y, fs, THEME.text);
     }
     const y2 = y + 24;
     if (opciones.color) {
@@ -946,13 +949,18 @@ function drawPanelEstado(m) {
     if (ESTALLIDO) return;            // sin pared no hay choques que contar
     const fsD = compacto ? 14.5 : 15.5;
     textFont(FUENTE_TEXTO); textSize(fsD); noStroke(); fill(THEME.text);
-    textoRico(partirRico(trozosRicos(i18n.t('Choques contra la pared: <strong>{c}</strong> cada segundo', { c: G.choquesSeg })), w - 2 * pad), x + pad, yy + 12, fsD + 6);
+    const leadD = textSize() + 6;   // interlineado con la letra ya agrandada
+    const lCh = partirRico(trozosRicos(i18n.t('Choques contra la pared: <strong>{c}</strong> cada segundo', { c: G.choquesSeg })), w - 2 * pad);
+    textoRico(lCh, x + pad, yy + 12, leadD);
+    yy += (lCh.length - 1) * leadD;   // si ocupa dos líneas, lo de debajo baja
     const V = volSuave, P = G.presion, T = G.T;
     const ley = G.modo === 'globo'
         ? i18n.t('V / T = <strong>{a} L/K</strong> (a 1 atm)', { a: T > 0 ? fmt(V / T, 4) : '—' })
         : i18n.t('P · V = <strong>{a} atm·L</strong> · P / T = <strong>{b}</strong>', { a: fmt(P * V, 2), b: T > 0 ? fmt(P / T, 4) : '—' });
     fill(cel && CELEB.ley === 'boyle' ? THEME.change : THEME.text);
-    textoRico(partirRico(trozosRicos(ley), w - 2 * pad), x + pad, yy + 38, fsD + 6);
+    const lLey = partirRico(trozosRicos(ley), w - 2 * pad);
+    textoRico(lLey, x + pad, yy + 12 + leadD, leadD);
+    yy += (lLey.length - 1) * leadD + leadD - 26;
     fill(THEME.textDim); textSize(compacto ? 13 : 14);
     textoRico(partirRico(trozosRicos(i18n.t('En total: {t} choques', { t: G.totalChoques.toLocaleString(i18n.lang === 'en' ? 'en' : 'es') })), w - 2 * pad), x + pad, yy + 64, 18);
     fuenteJuego();
